@@ -528,6 +528,7 @@ def _paused_batch(root, items, batch_id, cwd, *, resume=False, extra_env=None,
                             text=True)
     proc.stdin.write(text)
     proc.stdin.close()
+    proc.stdin = None  # Python <=3.11 communicate() flushes closed stdin and raises ValueError
     return proc
 
 
