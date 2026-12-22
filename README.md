@@ -31,11 +31,11 @@ business/<业务名称>/
 
 ## 快速启动（全新进程）
 
-安装版 CLI 的信任来自进程环境，不来自任务参数：由可信启动器在启动前设置 `CLEANING_TRUSTED_ROOT` 与 `CLEANING_TRUSTED_OWNER`（指向该业务工作区根与归属），随后 `--workspace-root` / `--owner` 只是对该对的断言。命令一律用 wheel 安装产物的绝对路径可执行文件（如 `<安装环境>/bin/cleaning`），不回落 PATH 或源码导入；`profile` 与 `run`/`plan` 一样必须显式 `--stages`。例如：
+安装版 CLI 的信任来自进程环境，不来自任务参数：由可信启动器在启动前设置 `CLEANING_TRUSTED_ROOT` 与 `CLEANING_TRUSTED_OWNER`（指向该业务工作区根与归属），随后 `--workspace-root` / `--owner` 只是对该对的断言。本机唯一正式执行入口为 `/Users/muse/code/cleaning-core-env/bin/cleaning`（wheel 非 editable 安装到专用环境）；`data-cleaning-infra` 仓库内嵌的 `tools/cleaning_core` 只用于兼容，不作为新业务入口。命令一律用 wheel 安装产物的绝对路径可执行文件，不回落 PATH 或源码导入；`profile` 与 `run`/`plan` 一样必须显式 `--stages`。例如：
 
 ```bash
 CLEANING_TRUSTED_ROOT=/abs/business/<业务名称> CLEANING_TRUSTED_OWNER=<业务名称> \
-  /abs/private-env/bin/cleaning profile --workspace-root /abs/business/<业务名称> \
+  /Users/muse/code/cleaning-core-env/bin/cleaning profile --workspace-root /abs/business/<业务名称> \
   --owner <业务名称> --run-id p1 --input data/pool.csv --id-column video_id \
   --stages copy
 ```
@@ -48,7 +48,7 @@ CLEANING_TRUSTED_ROOT=/abs/business/<业务名称> CLEANING_TRUSTED_OWNER=<业�
 
 ```bash
 CLEANING_TRUSTED_ROOT=/abs/business/<业务名称> CLEANING_TRUSTED_OWNER=<业务名称> \
-  /abs/private-env/bin/cleaning batch --workspace-root /abs/business/<业务名称> \
+  /Users/muse/code/cleaning-core-env/bin/cleaning batch --workspace-root /abs/business/<业务名称> \
   --owner <业务名称> --batch-id b1 --id-column video_id \
   --stages prefilter dedup --dedup-keep first --jobs 2 --chunk-size 10000 \
   --on-error stop --items - <<'JSON'
