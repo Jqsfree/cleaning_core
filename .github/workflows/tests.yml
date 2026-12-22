@@ -1,0 +1,84 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  source-tests:
+    strategy:
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Create source test venv
+        run: uv venv --python ${{ matrix.python }} "$RUNNER_TEMP/venv"
+      - name: Install package in editable mode with dev dependencies
+        run: uv pip install --python "$RUNNER_TEMP/venv/bin/python" -e ".[dev]"
+      - name: Run source tests
+        run: env PYTHONDONTWRITEBYTECODE=1 "$RUNNER_TEMP/venv/bin/python" -m pytest -q -p no:cacheprovider tests
+
+  installed-wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build wheel
+        run: uv build --wheel --out-dir "$RUNNER_TEMP/dist" .
+      - name: Create wheel venv
+        run: uv venv --python 3.13 "$RUNNER_TEMP/wheel-venv"
+      - name: Install wheel non-editably
+        run: uv pip install --python "$RUNNER_TEMP/wheel-venv/bin/python" "$RUNNER_TEMP"/dist/cleaning_core-*.whl
+      - name: Verify installed module origin and version
+        working-directory: ${{ runner.temp }}
+        run: |
+          env -u PYTHONPATH "$RUNNER_TEMP/wheel-venv/bin/python" -I - <<'PY'
+          import importlib.metadata
+          import cleaning_core
+
+          assert "site-packages" in cleaning_core.__file__, cleaning_core.__file__
+          dist_version = importlib.metadata.version("cleaning-core")
+          assert dist_version == cleaning_core.__version__ == "0.1.0", (dist_version, cleaning_core.__version__)
+          print(cleaning_core.__file__)
+          PY
+      - name: Run installed CLI help
+        working-directory: ${{ runner.temp }}
+        run: env -u PYTHONPATH "$RUNNER_TEMP/wheel-venv/bin/cleaning" --help
+      - name: Run independent synthetic task through installed CLI
+        run: |
+          WS="$RUNNER_TEMP/smoke-biz"
+          mkdir -p "$WS/data" "$WS/assets" "$WS/delivery" "$WS/workbench"
+          printf 'id,text\n001,hello\n002,world\n' > "$WS/data/input.csv"
+          cd "$RUNNER_TEMP"
+          env -u PYTHONPATH CLEANING_TRUSTED_ROOT="$WS" CLEANING_TRUSTED_OWNER=smoke-biz \
+            "$RUNNER_TEMP/wheel-venv/bin/cleaning" run --workspace-root "$WS" \
+            --owner smoke-biz --run-id smoke --input data/input.csv \
+            --id-column id --stages copy > "$RUNNER_TEMP/smoke.json"
+      - name: Verify synthetic task result
+        run: |
+          WS="$RUNNER_TEMP/smoke-biz"
+          env -u PYTHONPATH "$RUNNER_TEMP/wheel-venv/bin/python" -I - "$RUNNER_TEMP/smoke.json" "$WS" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          data = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          workspace = Path(sys.argv[2])
+          result = data["result"]
+          output = Path(result["stages"]["copy"]["output"])
+          assert data["ok"] is True, data
+          assert result["status"] == "completed", result
+          assert output.name == "result.csv", output
+          assert result["code_version"]["package_version"] == "0.1.0", result["code_version"]
+          assert (workspace / "workbench").resolve() in output.resolve().parents, output
+          assert output.is_file(), output
+          print(output)
+          PY
