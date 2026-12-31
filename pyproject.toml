@@ -10,15 +10,15 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Proprietary" }
 dependencies = [
-    "numpy",
-    "pandas",
-    "pyarrow",
-    "pyyaml",
+    "numpy>=2.4.6",
+    "pandas>=3.1.2",
+    "pyarrow>=27.0.0",
+    "pyyaml>=6.0.5",
 ]
 
 [project.optional-dependencies]
-llm = ["requests"]
-dev = ["pytest", "pyarrow"]
+llm = ["requests>=2.34.2"]
+dev = ["pytest>=9.2.0", "pyarrow>=27.0.0"]
 
 [project.scripts]
 cleaning = "cleaning_core.cli:main"
